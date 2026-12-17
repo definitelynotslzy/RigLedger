@@ -118,7 +118,7 @@
 
         <!-- Navigation Tabs & Search Filter -->
         <section class="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 flex flex-col md:flex-row items-center justify-between gap-4">
-            <div class="flex items-center space-x-2 w-full md:w-auto">
+            <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
                 <button onclick="switchTab('single')" id="tab-btn-single" class="flex-1 md:flex-initial px-4 py-2 rounded-xl text-sm font-semibold transition-all bg-indigo-600 text-white shadow-lg shadow-indigo-600/20">
                     <i class="fa-solid fa-microchip mr-1.5"></i> Single Parts (<span id="count-single">0</span>)
                 </button>
@@ -127,6 +127,9 @@
                 </button>
                 <button onclick="switchTab('finance')" id="tab-btn-finance" class="flex-1 md:flex-initial px-4 py-2 rounded-xl text-sm font-semibold transition-all bg-slate-800 text-slate-300 hover:bg-slate-700">
                     <i class="fa-solid fa-wallet mr-1.5"></i> Finance
+                </button>
+                <button onclick="switchTab('swap')" id="tab-btn-swap" class="flex-1 md:flex-initial px-4 py-2 rounded-xl text-sm font-semibold transition-all bg-slate-800 text-slate-300 hover:bg-slate-700">
+                    <i class="fa-solid fa-right-left mr-1.5"></i> Parts Swap
                 </button>
             </div>
             <div class="relative w-full md:w-80">
@@ -146,6 +149,7 @@
                         <option value="ALL">All Status</option>
                         <option value="In Stock">In Stock</option>
                         <option value="Sold">Sold</option>
+                        <option value="Traded">Traded</option>
                     </select>
                 </div>
             </div>
@@ -213,6 +217,33 @@
                     <tbody id="ledger-body" class="divide-y divide-slate-800/60"></tbody>
                 </table>
             </div>
+        </section>
+
+        <section id="view-swap" class="space-y-6 hidden">
+            <form onsubmit="handleSwapSubmit(event)" id="swap-form" oninput="updateSwapSummary()" class="space-y-4">
+                <div class="grid lg:grid-cols-2 gap-4">
+                    <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-3">
+                        <h3 class="font-bold text-white">You give</h3>
+                        <div id="swap-give-list" class="max-h-56 overflow-y-auto space-y-1"></div>
+                        <label class="block text-xs text-slate-300">Cash you add (₱)<input id="swap-cash-out" type="number" step="0.01" min="0" placeholder="0.00" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200"></label>
+                    </div>
+                    <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-3">
+                        <h3 class="font-bold text-white">You get</h3>
+                        <div id="swap-get-list" class="space-y-2"></div>
+                        <button type="button" onclick="addSwapRow()" class="text-indigo-400 text-sm font-semibold">+ Add another part</button>
+                        <label class="block text-xs text-slate-300">Cash you receive (₱)<input id="swap-cash-in" type="number" step="0.01" min="0" placeholder="0.00" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200"></label>
+                    </div>
+                </div>
+                <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-3">
+                    <p id="swap-summary" class="text-sm text-slate-300" aria-live="polite"></p>
+                    <div class="grid sm:grid-cols-3 gap-3">
+                        <input id="swap-date" type="date" required aria-label="Swap date" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200">
+                        <input id="swap-note" placeholder="Who you swapped with, condition..." aria-label="Note" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200">
+                        <button id="swap-save" class="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-xl px-4 py-2 text-sm font-semibold">Save swap</button>
+                    </div>
+                </div>
+            </form>
+            <div id="swap-history" class="space-y-3"></div>
         </section>
     </main>
 
@@ -342,7 +373,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-app.js";
         import { getAnalytics } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-analytics.js";
-        import { getFirestore, collection, getDocs, addDoc, updateDoc, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js";
+        import { getFirestore, collection, getDocs, addDoc, updateDoc, deleteDoc, doc, writeBatch } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyDV1QW9-_fKAfuTe1SKM4RNt-LqydXKxy0",
@@ -365,6 +396,7 @@
         window.firebaseUpdateDoc = updateDoc;
         window.firebaseDeleteDoc = deleteDoc;
         window.firebaseDoc = doc;
+        window.firebaseWriteBatch = writeBatch;
 
         window.initFirebaseAppData();
     </script>
@@ -381,7 +413,9 @@
                 await fetchSingles();
                 await fetchBundles();
                 await fetchLedger();
+                await fetchSwaps();
                 document.getElementById('led-date').valueAsDate = new Date();
+                resetSwapForm();
                 renderApp();
             } catch (error) {
                 console.error("Error loading data from Firestore:", error);
@@ -427,7 +461,7 @@
         function switchTab(tab) {
             currentTab = tab;
             const base = 'flex-1 md:flex-initial px-4 py-2 rounded-xl text-sm font-semibold transition-all ';
-            ['single', 'bundle', 'finance'].forEach(t => {
+            ['single', 'bundle', 'finance', 'swap'].forEach(t => {
                 document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
                 document.getElementById('tab-btn-' + t).className = base + (t === tab
                     ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20'
@@ -695,6 +729,7 @@
                         <select class="bundle-item-status w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1 text-xs text-slate-300 focus:outline-none focus:border-emerald-500">
                             <option value="In Stock" ${data && data.status === 'In Stock' ? 'selected' : ''}>In Stock</option>
                             <option value="Sold" ${data && data.status === 'Sold' ? 'selected' : ''}>Sold</option>
+                            ${data && data.status === 'Traded' ? '<option value="Traded" selected>Traded</option>' : ''}
                         </select>
                     </div>
                     <div>
@@ -703,6 +738,12 @@
                     </div>
                 </div>
             `;
+            if (data && data.id) div.dataset.itemId = data.id;
+            if (data && data.status === 'Traded') {
+                div.dataset.movedCost = data.movedCost || 0;
+                div.querySelector('.bundle-item-status').disabled = true;
+                div.querySelector('button').hidden = true;
+            }
             container.appendChild(div);
         }
 
@@ -729,7 +770,8 @@
 
                 if (itemName) {
                     items.push({
-                        id: 'bi-' + Date.now() + '-' + index,
+                        id: row.dataset.itemId || 'bi-' + Date.now() + '-' + index,
+                        ...(status === 'Traded' ? { movedCost: Number(row.dataset.movedCost) || 0 } : {}),
                         name: itemName,
                         category: category,
                         targetPrice: targetPrice,
@@ -789,7 +831,8 @@
             let totalSoldCount = 0;
 
             singles.forEach(s => {
-                totalInvested += Number(s.purchasePrice) || 0;
+                totalInvested += (Number(s.purchasePrice) || 0) - (Number(s.movedCost) || 0);
+                if (s.status === 'Traded') return;
                 if (s.status === 'Sold') {
                     totalRevenue += Number(s.sellingPrice) || 0;
                     totalSoldCount++;
@@ -802,7 +845,9 @@
             bundles.forEach(b => {
                 totalInvested += Number(b.totalCost) || 0;
                 (Array.isArray(b.items) ? b.items : []).forEach(item => {
-                    if (item.status === 'Sold') {
+                    if (item.status === 'Traded') {
+                        totalInvested -= Number(item.movedCost) || 0;
+                    } else if (item.status === 'Sold') {
                         const actualSold = item.soldPrice !== undefined ? Number(item.soldPrice) : Number(item.sellingPrice) || 0;
                         totalRevenue += actualSold;
                         totalSoldCount++;
@@ -813,6 +858,8 @@
                     }
                 });
             });
+
+            swapsCache.forEach(w => totalRevenue += Number(w.gain) || 0);
 
             // Projected final profit = actual sales + target sales of remaining stock - all investment.
             const expectedProfit = totalRevenue + expectedUnsoldRevenue - totalInvested;
@@ -855,6 +902,7 @@
             document.getElementById('stat-instock').innerText = totalInStockCount;
             document.getElementById('stat-sold').innerText = totalSoldCount;
             renderFinance({ totalInvested, totalRevenue, expectedUnsoldRevenue, netProfit });
+            renderSwaps(searchTerm);
 
             const filteredSingles = singles.filter(s => {
                 const matchesSearch = s.name.toLowerCase().includes(searchTerm) || (s.notes && s.notes.toLowerCase().includes(searchTerm));
@@ -901,13 +949,13 @@
                             </span>
                         </td>
                         <td class="py-4 px-6 text-right space-x-1">
-                            ${!isSold ? `
+                            ${!isSold && s.status !== 'Traded' ? `
                                 <button onclick="quickMarkSingleSold('${s.id}')" class="bg-emerald-600/20 hover:bg-emerald-600 text-emerald-400 hover:text-white px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all inline-flex items-center space-x-1" title="Mark as Sold">
                                     <i class="fa-solid fa-circle-check"></i>
                                     <span>Sold</span>
                                 </button>
                             ` : ''}
-                            <button onclick="openSingleModal('${s.id}')" class="text-slate-400 hover:text-indigo-400 p-1.5 transition-colors" title="Edit Part">
+                            <button onclick="openSingleModal('${s.id}')" ${s.status === 'Traded' ? 'hidden' : ''} class="text-slate-400 hover:text-indigo-400 p-1.5 transition-colors" title="Edit Part">
                                 <i class="fa-solid fa-pen-to-square"></i>
                             </button>
                             <button onclick="deleteSingle('${s.id}')" class="text-slate-400 hover:text-rose-400 p-1.5 transition-colors" title="Delete Part">
@@ -941,6 +989,7 @@ let bundleProjectedRevenue = 0; // sold price for sold items, target price for u
 (Array.isArray(b.items) ? b.items : []).forEach(item => {
     const target = item.targetPrice !== undefined ? Number(item.targetPrice) : Number(item.sellingPrice) || 0;
     bundleTargetRevenue += target;
+    if (item.status === 'Traded') return;
     if (item.status === 'Sold') {
         const sold = item.soldPrice !== undefined ? Number(item.soldPrice) : 0;
         bundleTotalSoldRevenue += sold;
@@ -951,11 +1000,12 @@ let bundleProjectedRevenue = 0; // sold price for sold items, target price for u
 });
 
 // Actual profit = real sold revenue minus the bundle's total cost
-const actualProfit = bundleTotalSoldRevenue - Number(b.totalCost);
+const keptCost = Number(b.totalCost) - (b.items || []).reduce((n, i) => n + (i.status === 'Traded' ? Number(i.movedCost) || 0 : 0), 0);
+const actualProfit = bundleTotalSoldRevenue - keptCost;
 const actualProfitSign = actualProfit > 0 ? '+' : (actualProfit < 0 ? '-' : '');
 
 // Expected profit = sold revenue + target of remaining stock minus the bundle's total cost
-const expectedProfit = bundleProjectedRevenue - Number(b.totalCost);
+const expectedProfit = bundleProjectedRevenue - keptCost;
 const expectedProfitSign = expectedProfit > 0 ? '+' : (expectedProfit < 0 ? '-' : '');
 
                     const card = document.createElement('div');
@@ -979,7 +1029,7 @@ const expectedProfitSign = expectedProfit > 0 ? '+' : (expectedProfit < 0 ? '-' 
                                     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${isSold ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-blue-500/10 text-blue-400 border border-blue-500/20'}">
                                         ${escapeHtml(item.status)}
                                     </span>
-                                    ${!isSold ? `
+                                    ${!isSold && item.status !== 'Traded' ? `
                                         <button onclick="quickMarkItemSold('${b.id}', '${item.id}')" class="ml-2 bg-emerald-600/20 hover:bg-emerald-600 text-emerald-400 hover:text-white px-2 py-1 rounded-lg text-xs font-semibold transition-all flex items-center space-x-1" title="Mark as Sold">
                                             <i class="fa-solid fa-circle-check"></i>
                                             <span>Sold</span>
@@ -1047,10 +1097,182 @@ const expectedProfitSign = expectedProfit > 0 ? '+' : (expectedProfit < 0 ? '-' 
             }
         }
 
+        // ---- Parts swap ----
+        // The cost of what you give (plus cash added, minus cash received) becomes
+        // the cost of what you get. Profit is booked when those parts sell.
+        let swapsCache = [];
+        const round2 = n => Math.round(n * 100) / 100;
+        const num = id => parseFloat(document.getElementById(id).value) || 0;
+
+        async function fetchSwaps() {
+            try {
+                const snap = await window.firebaseGetDocs(window.firebaseCollection(window.db, "swaps"));
+                swapsCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            } catch (err) {
+                showAlert("Swaps not loaded", "Allow the 'swaps' collection in your Firestore rules, then reload.");
+            }
+        }
+
+        function tradable() {
+            const list = singlesCache.filter(s => s.status === 'In Stock').map(s => ({
+                key: 's|' + s.id, name: s.name, cost: Number(s.purchasePrice) || 0 }));
+            bundlesCache.forEach(b => {
+                const items = b.items || [];
+                const price = i => Number(i.targetPrice ?? i.sellingPrice) || 0;
+                const total = items.reduce((n, i) => n + price(i), 0);
+                items.filter(i => i.status === 'In Stock').forEach(i => list.push({
+                    key: `b|${b.id}|${i.id}`, name: `${i.name} (${b.name})`,
+                    cost: round2((Number(b.totalCost) || 0) * (total ? price(i) / total : 1 / items.length)) }));
+            });
+            return list;
+        }
+
+        const pickedKeys = () => [...document.querySelectorAll('#swap-give-list input:checked')].map(c => c.value);
+
+        function addSwapRow() {
+            const row = document.createElement('div');
+            row.className = 'swap-row grid grid-cols-2 gap-2';
+            const c = 'bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200';
+            row.innerHTML = `
+                <input class="swap-name col-span-2 ${c}" placeholder="Part name (e.g. 16GB DDR4)" aria-label="Part name">
+                <select class="swap-cat ${c}" aria-label="Category">${document.getElementById('single-category').innerHTML}</select>
+                <input class="swap-value ${c}" type="number" step="0.01" min="0" placeholder="Target price ₱" aria-label="Target selling price">`;
+            document.getElementById('swap-get-list').appendChild(row);
+        }
+
+        function resetSwapForm() {
+            document.getElementById('swap-form').reset();
+            document.getElementById('swap-give-list').innerHTML = '';
+            document.getElementById('swap-get-list').innerHTML = '';
+            document.getElementById('swap-date').valueAsDate = new Date();
+            addSwapRow();
+        }
+
+        function swapMath() {
+            const keys = pickedKeys();
+            const given = tradable().filter(p => keys.includes(p.key));
+            const cashOut = num('swap-cash-out'), cashIn = num('swap-cash-in');
+            const net = round2(given.reduce((n, p) => n + p.cost, 0) + cashOut - cashIn);
+            return { given, cashOut, cashIn, basis: Math.max(net, 0), gain: Math.max(-net, 0) };
+        }
+
+        function updateSwapSummary() {
+            const m = swapMath();
+            document.getElementById('swap-summary').innerText = m.given.length
+                ? `Cost carried to the new part(s): ${peso(m.basis)}` + (m.gain ? `. Cash above your cost counts as ${peso(m.gain)} revenue.` : '')
+                : 'Tick at least one part you are giving.';
+        }
+
+        function renderSwaps(term) {
+            const keys = pickedKeys();
+            document.getElementById('swap-give-list').innerHTML = tradable().map(p => `
+                <label class="flex items-center gap-2 text-sm py-1">
+                    <input type="checkbox" value="${escapeHtml(p.key)}" ${keys.includes(p.key) ? 'checked' : ''}>
+                    <span class="flex-1">${escapeHtml(p.name)}</span><span class="text-slate-400">${peso(p.cost)}</span>
+                </label>`).join('') || '<p class="text-sm text-slate-500">No parts in stock. Add a part or bundle first.</p>';
+            updateSwapSummary();
+
+            const names = l => l.map(p => escapeHtml(p.name)).join(', ');
+            document.getElementById('swap-history').innerHTML = [...swapsCache]
+                .filter(w => [...w.given, ...w.received].some(p => p.name.toLowerCase().includes(term)))
+                .sort((a, b) => b.date.localeCompare(a.date)).map(w => `
+                <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 text-sm flex justify-between gap-3">
+                    <div>
+                        <div class="text-xs text-slate-400">${escapeHtml(w.date)} ${escapeHtml(w.note)}</div>
+                        <div>Gave: <span class="text-rose-400">${names(w.given)}${w.cashOut ? ' + ' + peso(w.cashOut) : ''}</span></div>
+                        <div>Got: <span class="text-emerald-400">${names(w.received)}${w.cashIn ? ' + ' + peso(w.cashIn) : ''}</span></div>
+                    </div>
+                    <button onclick="undoSwap('${w.id}')" class="text-slate-400 hover:text-rose-400 font-semibold">Undo</button>
+                </div>`).join('') || '<p class="text-sm text-slate-500">No swaps to show.</p>';
+        }
+
+        const ref = (...path) => window.firebaseDoc(window.db, ...path);
+
+        // Marks given parts as Traded, or back to In Stock when undoing
+        function setGiven(batch, given, traded) {
+            const bundles = {};
+            for (const p of given) {
+                const [type, id, itemId] = p.key.split('|');
+                const change = { status: traded ? 'Traded' : 'In Stock', movedCost: traded ? p.cost : 0 };
+                if (type === 's') {
+                    if (!singlesCache.some(s => s.id === id)) throw new Error(`${p.name} was deleted.`);
+                    batch.update(ref('singles', id), change);
+                } else {
+                    bundles[id] ||= structuredClone(bundlesCache.find(b => b.id === id)?.items);
+                    const item = bundles[id]?.find(i => i.id === itemId);
+                    if (!item) throw new Error(`${p.name} is no longer in its bundle.`);
+                    Object.assign(item, change);
+                }
+            }
+            Object.entries(bundles).forEach(([id, items]) => batch.update(ref('bundles', id), { items }));
+        }
+
+        async function reloadAll() {
+            await fetchSingles(); await fetchBundles(); await fetchSwaps();
+            renderApp();
+        }
+
+        async function handleSwapSubmit(e) {
+            e.preventDefault();
+            const m = swapMath();
+            const received = [...document.querySelectorAll('.swap-row')].map(r => ({
+                name: r.querySelector('.swap-name').value.trim(),
+                category: r.querySelector('.swap-cat').value,
+                value: parseFloat(r.querySelector('.swap-value').value) || 0
+            })).filter(p => p.name);
+            if (!m.given.length || !received.length) {
+                showAlert('Incomplete swap', 'Tick a part you are giving and name a part you are getting.');
+                return;
+            }
+            const button = document.getElementById('swap-save');
+            button.disabled = true;
+            try {
+                const batch = window.firebaseWriteBatch(window.db);
+                const swapRef = window.firebaseDoc(window.firebaseCollection(window.db, 'swaps'));
+                const total = received.reduce((n, p) => n + p.value, 0);
+                let left = m.basis;
+                received.forEach((p, i) => {
+                    const cost = i === received.length - 1 ? round2(left) : round2(m.basis * (total ? p.value / total : 1 / received.length));
+                    left -= cost;
+                    const partRef = window.firebaseDoc(window.firebaseCollection(window.db, 'singles'));
+                    p.id = partRef.id;
+                    batch.set(partRef, { name: p.name, category: p.category, status: 'In Stock', purchasePrice: cost,
+                        sellingPrice: p.value, notes: 'From parts swap', swapId: swapRef.id });
+                });
+                setGiven(batch, m.given, true);
+                batch.set(swapRef, { date: document.getElementById('swap-date').value,
+                    note: document.getElementById('swap-note').value.trim(),
+                    given: m.given, received, cashOut: m.cashOut, cashIn: m.cashIn, gain: m.gain });
+                await batch.commit();
+                resetSwapForm();
+                await reloadAll();
+            } catch (err) {
+                console.error(err);
+                showAlert('Error', 'Could not save the swap. Check that your Firestore rules allow the swaps collection.');
+            } finally { button.disabled = false; }
+        }
+
+        async function undoSwap(id) {
+            const w = swapsCache.find(x => x.id === id);
+            if (!w || !confirm('Undo this swap? The parts you got will be removed.')) return;
+            if (!w.received.every(p => singlesCache.some(s => s.id === p.id && s.status === 'In Stock'))) {
+                showAlert('Cannot undo', 'A part from this swap was already sold, traded or deleted.');
+                return;
+            }
+            try {
+                const batch = window.firebaseWriteBatch(window.db);
+                setGiven(batch, w.given, false);
+                w.received.forEach(p => batch.delete(ref('singles', p.id)));
+                batch.delete(ref('swaps', id));
+                await batch.commit();
+                await reloadAll();
+            } catch (err) { showAlert('Cannot undo', err.message); }
+        }
+
         function escapeHtml(str) {
             if (!str) return '';
             return String(str).replace(/[&<>'"]/g, tag => ({
-                '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+               '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
             }[tag] || tag));
         }
     </script>
