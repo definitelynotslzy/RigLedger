@@ -1276,5 +1276,104 @@ const expectedProfitSign = expectedProfit > 0 ? '+' : (expectedProfit < 0 ? '-' 
             }[tag] || tag));
         }
     </script>
+    <!-- Phone layout: paste this whole block just above </body> -->
+<style>
+@media (max-width: 640px) {
+  body { height: 100dvh !important; }
+  header p { display: none; }
+  header > div { padding-top: .6rem !important; padding-bottom: .6rem !important; gap: .5rem !important; }
+  header button { min-height: 44px; }
+  main { padding: .75rem .75rem calc(5.5rem + env(safe-area-inset-bottom)) !important; }
+  main > * + * { margin-top: .75rem !important; }
+  input:not([type=checkbox]), select, textarea { font-size: 16px !important; min-height: 44px; min-width: 0; }
+  input[type=checkbox] { width: 22px; height: 22px; flex: none; }
+
+  /* Summary cards: two per row */
+  main > section:first-child { grid-template-columns: 1fr 1fr !important; gap: .5rem !important; }
+  main > section:first-child > div { padding: .75rem !important; }
+  main > section:first-child > div:last-child { grid-column: 1 / -1; }
+  main > section:first-child .absolute,
+  main > section:first-child span[class*="rounded-full"]:not(#stat-profit-badge) { display: none; }
+  main > section:first-child h3, #view-finance h3 { font-size: 1.15rem !important; overflow-wrap: anywhere; }
+  main > section:first-child .mt-4 { margin-top: .35rem !important; }
+  #view-finance .p-5 { padding: .75rem !important; }
+
+  /* Tabs move to a bottom bar */
+  #tab-bar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+    display: grid !important; grid-template-columns: repeat(4, 1fr); gap: .25rem !important;
+    padding: .4rem .4rem calc(.4rem + env(safe-area-inset-bottom));
+    background: #0f172a; border-top: 1px solid #1e293b;
+  }
+  #tab-bar button { padding: .4rem 0 !important; min-height: 52px; font-size: 11px !important; line-height: 1.3; }
+  #tab-bar i { display: block; font-size: 16px; margin: 0 0 2px !important; }
+
+  /* Tables become stacked cards */
+  main table { min-width: 0 !important; }
+  main table, main tbody { display: block; width: 100%; }
+  main thead { display: none; }
+  main tbody tr { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; padding: .85rem; }
+  main tbody td { display: block; padding: 0 !important; text-align: left !important; overflow-wrap: anywhere; }
+  main tbody td:empty { display: none; }
+  main tbody td:first-child { grid-column: 1 / -1; font-size: 1rem; }
+  main tbody td[data-label]:not(:first-child)::before {
+    content: attr(data-label); display: block; font-size: 11px; color: #94a3b8; font-weight: 400;
+  }
+  #single-table-body td:last-child, #ledger-body td:last-child {
+    grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: .5rem;
+  }
+  main tbody button:not([hidden]) { min-width: 44px; min-height: 44px; justify-content: center; }
+  #bundles-container td:last-child { flex-wrap: wrap; gap: .5rem; align-content: start; }
+
+  /* Bundle card header */
+  #bundles-container > div > div:first-child { padding: .85rem !important; }
+  #bundles-container > div > div:first-child div { flex-wrap: wrap; }
+  #bundles-container > div > div:first-child > div:last-child {
+    display: grid !important; grid-template-columns: repeat(3, 1fr); gap: .5rem;
+  }
+  #bundles-container > div > div:first-child > div:last-child > div {
+    margin: 0 !important; padding: 0 !important; border: 0 !important; text-align: left;
+  }
+  #bundles-container > div > div:first-child > div:last-child > div:last-child {
+    grid-column: 1 / -1; display: flex; justify-content: flex-end;
+  }
+  #bundles-container button[title$="Bundle"] { min-width: 44px; min-height: 44px; }
+
+  /* Forms */
+  #view-finance form > div:nth-child(5), #view-finance form > button { grid-column: 1 / -1; }
+  #view-finance form > button, #swap-save { min-height: 48px; }
+  #swap-give-list label { min-height: 44px; }
+
+  /* Pop-ups slide up from the bottom */
+  #single-modal, #bundle-modal { align-items: flex-end !important; padding: 0 !important; }
+  #single-modal > div, #bundle-modal > div {
+    max-height: 92dvh !important; border-radius: 1.25rem 1.25rem 0 0 !important;
+    padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom)) !important;
+  }
+  #bundle-items-list { max-height: none !important; }
+  .bundle-item-name { flex-basis: 100% !important; }
+  .bundle-item-name ~ select { flex: 1; }
+  #bundle-items-list .group > div:first-child { flex-wrap: wrap; }
+}
+</style>
+<script>
+(() => {
+  document.querySelector('meta[name=viewport]').content += ', viewport-fit=cover';
+  document.getElementById('tab-btn-single').parentElement.id = 'tab-bar';
+
+  // Copy each column heading onto its cells, so stacked rows stay labelled
+  const label = () => {
+    document.querySelectorAll('main table').forEach(table => {
+      const heads = [...table.querySelectorAll('thead th')].map(th => th.textContent.trim());
+      table.querySelectorAll('tbody tr').forEach(tr =>
+        [...tr.children].forEach((td, i) => { if (heads[i]) td.dataset.label = heads[i]; }));
+    });
+    document.querySelectorAll('input[type=number]').forEach(i => i.inputMode = 'decimal');
+  };
+  new MutationObserver(label).observe(document.body, { childList: true, subtree: true });
+  label();
+})();
+</script>
+
 </body>
 </html>
