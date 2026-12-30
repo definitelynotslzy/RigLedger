@@ -30,11 +30,11 @@
             <div class="flex items-center space-x-2 w-full sm:w-auto justify-end">
                 <button onclick="openSingleModal()" class="flex-1 sm:flex-initial bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold shadow-lg shadow-indigo-600/20 transition-all flex items-center justify-center space-x-1.5">
                     <i class="fa-solid fa-plus text-xs"></i>
-                    <span>Add Part</span>
+                    <span><span class="hidden sm:inline">Add </span>Part</span>
                 </button>
                 <button onclick="openBundleModal()" class="flex-1 sm:flex-initial bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold shadow-lg shadow-emerald-600/20 transition-all flex items-center justify-center space-x-1.5">
                     <i class="fa-solid fa-boxes-packing text-xs"></i>
-                    <span>Add Bundle</span>
+                    <span><span class="hidden sm:inline">Add </span>Bundle</span>
                 </button>
             </div>
         </div>
@@ -120,16 +120,16 @@
         <section class="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 flex flex-col md:flex-row items-center justify-between gap-4">
             <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
                 <button onclick="switchTab('single')" id="tab-btn-single" class="flex-1 md:flex-initial px-4 py-2 rounded-xl text-sm font-semibold transition-all bg-indigo-600 text-white shadow-lg shadow-indigo-600/20">
-                    <i class="fa-solid fa-microchip mr-1.5"></i> Single Parts (<span id="count-single">0</span>)
+                    <i class="fa-solid fa-microchip mr-1.5"></i> <span class="hidden sm:inline">Single </span>Parts (<span id="count-single">0</span>)
                 </button>
                 <button onclick="switchTab('bundle')" id="tab-btn-bundle" class="flex-1 md:flex-initial px-4 py-2 rounded-xl text-sm font-semibold transition-all bg-slate-800 text-slate-300 hover:bg-slate-700">
-                    <i class="fa-solid fa-boxes-packing mr-1.5"></i> Bundle Lots (<span id="count-bundle">0</span>)
+                    <i class="fa-solid fa-boxes-packing mr-1.5"></i> <span class="hidden sm:inline">Bundle </span>Lots (<span id="count-bundle">0</span>)
                 </button>
                 <button onclick="switchTab('finance')" id="tab-btn-finance" class="flex-1 md:flex-initial px-4 py-2 rounded-xl text-sm font-semibold transition-all bg-slate-800 text-slate-300 hover:bg-slate-700">
                     <i class="fa-solid fa-wallet mr-1.5"></i> Finance
                 </button>
                 <button onclick="switchTab('swap')" id="tab-btn-swap" class="flex-1 md:flex-initial px-4 py-2 rounded-xl text-sm font-semibold transition-all bg-slate-800 text-slate-300 hover:bg-slate-700">
-                    <i class="fa-solid fa-right-left mr-1.5"></i> Parts Swap
+                    <i class="fa-solid fa-right-left mr-1.5"></i> <span class="hidden sm:inline">Parts </span>Swap
                 </button>
             </div>
             <div class="relative w-full md:w-80">
@@ -1272,23 +1272,43 @@ const expectedProfitSign = expectedProfit > 0 ? '+' : (expectedProfit < 0 ? '-' 
         function escapeHtml(str) {
             if (!str) return '';
             return String(str).replace(/[&<>'"]/g, tag => ({
-               '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
             }[tag] || tag));
         }
     </script>
-    <!-- Phone layout: paste this whole block just above </body> -->
+
 <style>
+/* ---------- Polish (all screens) ---------- */
+:root { color-scheme: dark; }
+body { -webkit-tap-highlight-color: transparent; text-rendering: optimizeLegibility; }
+h1, h3, td, #swap-summary { font-variant-numeric: tabular-nums; }
+button, select, input[type=checkbox] { touch-action: manipulation; }
+button:not(:disabled):active { transform: scale(.97); }
+:focus-visible { outline: 2px solid #818cf8; outline-offset: 2px; }
+input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px rgba(99,102,241,.25); }
+input[type=checkbox] { accent-color: #6366f1; }
+main { scrollbar-width: thin; scrollbar-color: #334155 transparent; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* ---------- Phone ---------- */
 @media (max-width: 640px) {
   body { height: 100dvh !important; }
+
+  /* Header: one compact row */
+  header { padding-top: env(safe-area-inset-top); }
   header p { display: none; }
-  header > div { padding-top: .6rem !important; padding-bottom: .6rem !important; gap: .5rem !important; }
-  header button { min-height: 44px; }
+  header > div { flex-direction: row !important; justify-content: space-between; padding: .5rem .75rem !important; gap: .5rem !important; }
+  header > div > div:first-child { width: auto !important; min-width: 0; }
+  header h1 { font-size: 1rem; white-space: nowrap; }
+  header > div > div:last-child { width: auto !important; flex: none; }
+  header button { flex: none !important; min-height: 44px; padding: 0 .85rem !important; }
+
   main { padding: .75rem .75rem calc(5.5rem + env(safe-area-inset-bottom)) !important; }
   main > * + * { margin-top: .75rem !important; }
   input:not([type=checkbox]), select, textarea { font-size: 16px !important; min-height: 44px; min-width: 0; }
   input[type=checkbox] { width: 22px; height: 22px; flex: none; }
 
-  /* Summary cards: two per row */
+  /* Summary cards: two per row, last one full width */
   main > section:first-child { grid-template-columns: 1fr 1fr !important; gap: .5rem !important; }
   main > section:first-child > div { padding: .75rem !important; }
   main > section:first-child > div:last-child { grid-column: 1 / -1; }
@@ -1298,15 +1318,18 @@ const expectedProfitSign = expectedProfit > 0 ? '+' : (expectedProfit < 0 ? '-' 
   main > section:first-child .mt-4 { margin-top: .35rem !important; }
   #view-finance .p-5 { padding: .75rem !important; }
 
-  /* Tabs move to a bottom bar */
+  /* Search bar section */
+  main > section:nth-child(2) { padding: .5rem !important; background: transparent; border: 0; }
+
+  /* Tabs: bottom bar */
   #tab-bar {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
     display: grid !important; grid-template-columns: repeat(4, 1fr); gap: .25rem !important;
     padding: .4rem .4rem calc(.4rem + env(safe-area-inset-bottom));
-    background: #0f172a; border-top: 1px solid #1e293b;
+    background: rgba(15,23,42,.96); backdrop-filter: blur(8px); border-top: 1px solid #1e293b;
   }
-  #tab-bar button { padding: .4rem 0 !important; min-height: 52px; font-size: 11px !important; line-height: 1.3; }
-  #tab-bar i { display: block; font-size: 16px; margin: 0 0 2px !important; }
+  #tab-bar button { padding: .4rem 0 !important; min-height: 52px; font-size: 11px !important; line-height: 1.3; box-shadow: none !important; }
+  #tab-bar i { display: block; font-size: 17px; margin: 0 0 2px !important; }
 
   /* Tables become stacked cards */
   main table { min-width: 0 !important; }
@@ -1343,13 +1366,25 @@ const expectedProfitSign = expectedProfit > 0 ? '+' : (expectedProfit < 0 ? '-' 
   #view-finance form > div:nth-child(5), #view-finance form > button { grid-column: 1 / -1; }
   #view-finance form > button, #swap-save { min-height: 48px; }
   #swap-give-list label { min-height: 44px; }
+  #swap-history button { min-width: 44px; min-height: 44px; }
 
-  /* Pop-ups slide up from the bottom */
+  /* Pop-ups: bottom sheets with a grab handle and a pinned button row */
   #single-modal, #bundle-modal { align-items: flex-end !important; padding: 0 !important; }
   #single-modal > div, #bundle-modal > div {
-    max-height: 92dvh !important; border-radius: 1.25rem 1.25rem 0 0 !important;
-    padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom)) !important;
+    max-height: 92dvh !important; border-radius: 1.25rem 1.25rem 0 0 !important; padding: 0 1rem 0 !important;
   }
+  #single-modal > div > div:first-child, #bundle-modal > div > div:first-child {
+    position: sticky; top: 0; z-index: 10; background: #0f172a; padding-top: 1.25rem !important;
+  }
+  #single-modal > div > div:first-child::before, #bundle-modal > div > div:first-child::before {
+    content: ""; position: absolute; top: .5rem; left: 50%; width: 40px; height: 4px;
+    margin-left: -20px; border-radius: 2px; background: #334155;
+  }
+  #single-form > div:last-child, #bundle-form > div:last-child {
+    position: sticky; bottom: 0; z-index: 10; background: #0f172a; margin: 0 -1rem !important;
+    padding: .75rem 1rem calc(.75rem + env(safe-area-inset-bottom)) !important; border-top: 1px solid #1e293b;
+  }
+  #single-form > div:last-child button, #bundle-form > div:last-child button { flex: 1; min-height: 48px; }
   #bundle-items-list { max-height: none !important; }
   .bundle-item-name { flex-basis: 100% !important; }
   .bundle-item-name ~ select { flex: 1; }
